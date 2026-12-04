@@ -1,0 +1,7 @@
+{
+  "name": "bootstrap-visualci-screenshots",
+  "private": true,
+  "type": "module",
+  "description": "Fork only: screenshots of visualci/pages for VisualCI",
+  "devDependencies": { "playwright": "1.65.2" }
+}

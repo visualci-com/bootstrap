@@ -1,0 +1,286 @@
+# cigen.yml
+# Fork (visualci-com/bootstrap): cigen's Bootstrap case-study config, plus a VisualCI
+# workflow. cigen main isn't released yet, so CIGEN_RELEASE_URL points every workflow at a
+# build of it (github.com/visualci-com/cigen-main-builds).
+provider: github
+
+input_groups:
+  # What every npm-based job depends on beyond its own sources. package-lock.json and .nvmrc are
+  # derived by cigen (lockfile, toolchain pin); package.json isn't, but its `scripts` define what
+  # `npm run x` does, so it's declared.
+  npm: ['package.json']
+  build_scripts: ['build/**']
+  css_sources:
+    ['scss/**', '.browserslistrc', 'stylelint.config.mjs', '.stylelintignore']
+  js_sources: ['js/**', '/tsconfig.json', '.browserslistrc']
+  docs_sources: ['site/**', '/config.yml', 'pagefind.yml', 'dist/**']
+
+commands:
+  setup_node:
+    description: Node from .nvmrc with the npm cache, then npm ci
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - name: Install npm dependencies
+        run: npm ci
+
+workflows:
+  bundlewatch:
+    github:
+      name: Bundlewatch
+      on:
+        push: { branches: [main] }
+        pull_request: {}
+        workflow_dispatch: {}
+      env: { FORCE_COLOR: 2, CIGEN_RELEASE_URL: 'https://github.com/visualci-com/cigen-main-builds/releases/download' }
+      permissions: { contents: read }
+    jobs:
+      bundlewatch:
+        image: ubuntu-latest
+        checkout: { persist-credentials: false }
+        inputs:
+          [
+            '@npm',
+            '@build_scripts',
+            '@css_sources',
+            '@js_sources',
+            '.bundlewatch.config.json',
+          ]
+        steps:
+          - setup_node
+          - name: Run dist
+            run: npm run dist
+          - name: Run bundlewatch
+            run: npm run bundlewatch
+            env:
+              BUNDLEWATCH_GITHUB_TOKEN: '${{ secrets.BUNDLEWATCH_GITHUB_TOKEN }}'
+              CI_BRANCH_BASE: main
+
+  codeql:
+    github:
+      name: CodeQL
+      env: { CIGEN_RELEASE_URL: 'https://github.com/visualci-com/cigen-main-builds/releases/download' }
+      on:
+        push: { branches: [main, v4-dev, '!dependabot/**'] }
+        pull_request: { branches: [main, v4-dev, '!dependabot/**'] }
+        schedule: [{ cron: '0 2 * * 4' }]
+        workflow_dispatch: {}
+    jobs:
+      analyze:
+        image: ubuntu-latest
+        checkout: { persist-credentials: false }
+        # CodeQL analyses the repository's JavaScript, minus the paths-ignore in its config.
+        inputs: ['*.js', '*.mjs', '*.cjs', '*.ts', '.github/codeql/**']
+        github:
+          name: Analyze
+          permissions: { security-events: write }
+        steps:
+          - name: Initialize CodeQL
+            uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+            with:
+              config-file: ./.github/codeql/codeql-config.yml
+              languages: javascript
+              queries: +security-and-quality
+          - name: Autobuild
+            uses: github/codeql-action/autobuild@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+          - name: Perform CodeQL Analysis
+            uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+            with:
+              category: '/language:javascript'
+
+  cspell:
+    github:
+      name: cspell
+      on:
+        push: { branches: [main] }
+        pull_request: {}
+        workflow_dispatch: {}
+      env: { FORCE_COLOR: 2, CIGEN_RELEASE_URL: 'https://github.com/visualci-com/cigen-main-builds/releases/download' }
+      permissions: { contents: read }
+    jobs:
+      cspell:
+        image: ubuntu-latest
+        checkout: { persist-credentials: false }
+        # The files cspell checks. A glob with no `/` matches at any depth.
+        inputs:
+          - '.gitignore'
+          - '.cspell.json'
+          - '*.md'
+          - '*.mdx'
+          - '*.yml'
+          - '*.yaml'
+          - '*.json'
+          - '*.js'
+          - '*.cjs'
+          - '*.mjs'
+          - '*.ts'
+        github:
+          permissions: { contents: read, pull-requests: read }
+        steps:
+          - name: Run cspell
+            uses: streetsidesoftware/cspell-action@ce1816e4ce36532956ac6e983737392774b6e169 # v9.2.0
+            with:
+              config: '.cspell.json'
+              files: |
+                .gitignore
+                **/*.{md,mdx,yml,yaml,json,js,cjs,mjs,ts}
+              inline: error
+              incremental_files_only: false
+
+  css:
+    github:
+      name: CSS
+      on:
+        push: { branches: [main] }
+        pull_request: {}
+        workflow_dispatch: {}
+      env: { FORCE_COLOR: 2, CIGEN_RELEASE_URL: 'https://github.com/visualci-com/cigen-main-builds/releases/download' }
+      permissions: { contents: read }
+    jobs:
+      css:
+        image: ubuntu-latest
+        checkout: { persist-credentials: false }
+        inputs: ['@npm', '@build_scripts', '@css_sources']
+        steps:
+          - setup_node
+          - name: Build CSS
+            run: npm run css
+          - name: Run CSS tests
+            run: npm run css-test
+          - name: Install grid test browsers
+            run: npx playwright install --with-deps chromium firefox webkit
+          - name: Test grid layout in Chromium, Firefox, and WebKit
+            run: |
+              npm run css-test-grid
+              GRID_TEST_BROWSER=firefox npm run css-test-grid
+              GRID_TEST_BROWSER=webkit npm run css-test-grid
+
+  docs:
+    github:
+      name: Docs
+      on:
+        push: { branches: [main] }
+        pull_request: {}
+        workflow_dispatch: {}
+      env: { FORCE_COLOR: 2, CIGEN_RELEASE_URL: 'https://github.com/visualci-com/cigen-main-builds/releases/download' }
+      permissions: { contents: read }
+    jobs:
+      docs:
+        image: ubuntu-latest
+        checkout: { persist-credentials: false }
+        inputs:
+          [
+            '@npm',
+            '@build_scripts',
+            '@css_sources',
+            '@js_sources',
+            '@docs_sources',
+          ]
+        steps:
+          - setup_node
+          - name: Generate utilities metadata
+            run: npm run css-docs
+          - name: Build docs
+            run: npm run docs-build
+          - name: Validate HTML
+            run: npm run docs-html-validate
+
+  js:
+    github:
+      name: JS Tests
+      on:
+        push: { branches: [main] }
+        pull_request: {}
+        workflow_dispatch: {}
+      env: { FORCE_COLOR: 2, CIGEN_RELEASE_URL: 'https://github.com/visualci-com/cigen-main-builds/releases/download' }
+      permissions: { contents: read }
+    jobs:
+      run:
+        image: ubuntu-latest
+        checkout: { persist-credentials: false }
+        inputs: ['@npm', '@build_scripts', '@js_sources']
+        github:
+          name: JS Tests
+          permissions: { checks: write, contents: read }
+        steps:
+          - setup_node
+          - name: Install Playwright Chromium
+            run: npx playwright install --with-deps chromium
+          - name: Run dist
+            run: npm run js
+          - name: Run JS tests
+            run: npm run js-test
+          - name: Run Coveralls
+            uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
+            if: ${{ !github.event.repository.fork }}
+            with:
+              github-token: '${{ secrets.GITHUB_TOKEN }}'
+              path-to-lcov: './js/coverage/lcov.info'
+
+  lint:
+    github:
+      name: Lint
+      on:
+        push: { branches: [main] }
+        pull_request: {}
+        workflow_dispatch: {}
+      env: { FORCE_COLOR: 2, CIGEN_RELEASE_URL: 'https://github.com/visualci-com/cigen-main-builds/releases/download' }
+      permissions: { contents: read }
+    jobs:
+      lint:
+        image: ubuntu-latest
+        checkout: { persist-credentials: false }
+        # `npm run lint` covers JS, TS, SCSS, the docs site, Markdown and the lockfile: nearly
+        # the whole repository. Only .github/ changes can't affect it.
+        inputs:
+          - '@npm'
+          - '@build_scripts'
+          - '@css_sources'
+          - '@js_sources'
+          - '@docs_sources'
+          - 'skills/**'
+          - '*.md'
+          - '*.js'
+          - '*.json'
+          - '.markdownlint.json'
+          - '.prettierignore'
+          - '.editorconfig'
+        steps:
+          - setup_node
+          - name: Lint
+            run: npm run lint
+
+  # Fork only (visualci-com): screenshots of menu pages built from this commit's
+  # dist, compared with VisualCI.
+  visualci:
+    github:
+      name: VisualCI
+      env: { CIGEN_RELEASE_URL: 'https://github.com/visualci-com/cigen-main-builds/releases/download' }
+      on:
+        push: { branches: ['replay/*-base'] }
+        pull_request: {}
+      permissions: { contents: read }
+    jobs:
+      screenshots:
+        image: ubuntu-latest
+        checkout: { persist-credentials: false }
+        inputs: ['@npm', '@build_scripts', '@css_sources', '@js_sources', 'visualci/**']
+        env:
+          VISUALCI_TOKEN: ${{ secrets.VISUALCI_TOKEN }}
+        steps:
+          - setup_node
+          - name: Build CSS and JS
+            run: npm run css-compile && npm run js-compile
+          - name: Install Playwright
+            run: cd visualci && npm ci && npx playwright install --with-deps chromium
+          - name: Take screenshots
+            run: node visualci/shoot.mjs visualci-out
+          - name: Compare with VisualCI
+            uses: DocSpring/visualci/clients/github-action@v0.2.24
+            if: always() && env.VISUALCI_TOKEN != ''
+            with:
+              token: ${{ secrets.VISUALCI_TOKEN }}
+              upload: visualci-out

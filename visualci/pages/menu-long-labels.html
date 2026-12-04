@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>menu-long-labels</title>
+  <link rel="stylesheet" href="../../dist/css/bootstrap.css">
+  <style>body { padding: 2rem; } .demo { min-height: 320px; }</style>
+</head>
+<body>
+  <!-- An application-style menu bar entry with longer labels. -->
+  <div class="demo" id="file">
+    <button class="btn-solid theme-secondary" type="button" data-bs-toggle="menu" aria-expanded="false">File</button>
+    <div class="menu">
+      <a class="menu-item" href="#">New document</a>
+      <div class="submenu" data-open="1">
+        <button class="menu-item" type="button">Open recent</button>
+        <div class="menu">
+          <a class="menu-item" href="#">Quarterly report 2026.docx</a>
+          <a class="menu-item" href="#">Invoice template (final).pdf</a>
+          <a class="menu-item" href="#">Team offsite agenda.md</a>
+        </div>
+      </div>
+      <a class="menu-item" href="#">Save as…</a>
+    </div>
+  </div>
+
+  <script type="module" src="../../dist/js/bootstrap.bundle.js"></script>
+</body>
+</html>

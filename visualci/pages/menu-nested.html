@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>menu-nested</title>
+  <link rel="stylesheet" href="../../dist/css/bootstrap.css">
+  <style>body { padding: 2rem; } .demo { min-height: 320px; }</style>
+</head>
+<body>
+  <!-- The docs' "Nested" example: at 576px and above, each level opens to the side. -->
+  <div class="demo" id="nested">
+    <button class="btn-solid theme-secondary" type="button" data-bs-toggle="menu" aria-expanded="false">
+      Multi-level menu
+    </button>
+    <div class="menu">
+      <a class="menu-item" href="#">Level 1 action</a>
+      <div class="submenu" data-open="1">
+        <button class="menu-item" type="button">Level 1 submenu</button>
+        <div class="menu">
+          <a class="menu-item" href="#">Level 2 action</a>
+          <div class="submenu" data-open="2">
+            <button class="menu-item" type="button">Level 2 submenu</button>
+            <div class="menu">
+              <a class="menu-item" href="#">Level 3 action A</a>
+              <a class="menu-item" href="#">Level 3 action B</a>
+            </div>
+          </div>
+          <a class="menu-item" href="#">Another level 2</a>
+        </div>
+      </div>
+      <a class="menu-item" href="#">Another level 1</a>
+    </div>
+  </div>
+
+  <script type="module" src="../../dist/js/bootstrap.bundle.js"></script>
+</body>
+</html>
